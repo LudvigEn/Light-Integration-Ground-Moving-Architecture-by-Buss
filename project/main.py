@@ -66,31 +66,46 @@ class Application:
         """Initialize the application and its settings."""
         print("Starting application")
         self.display, self.touch, self.handler = start_board()
+        ## QR-handling
         self.image_fs = lv.fs_drv_t() # Image-handler
         fs_driver.fs_register(self.image_fs, "S") # Image-handler
         self.qr_image = None # QR-code for Trafiklab terms-of-use
+        ## Font
         self.font_16 = lv.binfont_create("S:/fonts/transit_16.bin") # Our custom 16-size font (so åäö works)
         self.font_16.fallback = lv.font_montserrat_16 # If our custom font doesn't have the character, use this instead
         self.font_28 = lv.binfont_create("S:/fonts/transit_28.bin") # Our custom 28-size font (so åäö works)
         self.font_28.fallback = lv.font_montserrat_28 # If our custom font doesn't have the character, use this instead
         self.icon_font_32 = lv.binfont_create("S:/fonts/transit_icons_32.bin") # This is for the bus, train and ferry icons.
+        ## Colors
         self.dark_mode = True # Dark mode toggle, default on
         self.backgrounds = [] # List of all backgrounds, for toggling dark-mode
         self.borders = [] # List of all borders (like around boxes), for toggling dark-mode
         self.labels = [] # List of all labels, for toggling dark-mode
         self.controls = [] # List of all controls (buttons/dropdowns), for toggling dark-mode
+        ## Journey
         self.journey_from: str = "Campus Gräsvik" # Default-value, also the one being passed on to other functions
         self.journey_to: str = "Landsvägsgatan" # Default-value, also the one being passed on to other functions
         self.journeys: list = None # List of possible Journeys to reach destination, empty by default
+        ## Stop
         self.default_stop = "Campus Gräsvik" # Default-value, also the one being passed on to other functions
         self.default_transport_type = "BUS" # Default-value, also the one being passed on to other functions
         self.refresh_started: int = -100000 # Default-value, also serves the countdown to auto-refresh
+        ## Refresh-timer
         self.departure_timer = None
         self.q_time = None
+        ## Keyboard-layout
+        key_map = list("qwertyuiopå") + ["\n"] + list("asdfghjklöä") + ["\n"] # First two row of letters
+        key_map += list("zxcvbnm-") + [lv.SYMBOL.BACKSPACE, "\n"] # Third row of letters (and symbol)
+        key_map += [lv.SYMBOL.CLOSE, lv.SYMBOL.LEFT, " ", lv.SYMBOL.RIGHT, lv.SYMBOL.OK, ""] # Forth row of symbols
+        controls = [4 if key == " " else 1 for key in key_map if key not in ("", "\n")] # Size of keys (space is larger)
+        self.keyboard_layout = key_map, controls # Save the layout
+        ## Stops
         module_dir = __file__.replace("\\", "/").rpartition("/")[0] or "." # Relative file-path to find STOPS.json
         with open(module_dir + "/STOPS.json", "r", encoding="utf-8") as file:
             self.STOPS = json.load(file) # File with all stops
+        ## WIFI
         self.wifi_name: str = self.connect_wifi() or "Offline"
+        ## Initial creation
         self.create_ui() # Function to trigger creation of UI
         log("student application ready")
 
@@ -904,7 +919,7 @@ class Application:
 
     def create_journey_screen(self):
         """Creates a journey screen."""
-        self.journey_screen = self.tileview.add_tile(0, 0, lv.DIR.RIGHT) 
+        self.journey_screen = self.tileview.add_tile(0, 0, lv.DIR.RIGHT)
         self.journey_screen_label = lv.label(self.journey_screen)
         self.journey_screen_label.set_text("Reseskärm")
         self.journey_screen_label.align(lv.ALIGN.CENTER, 0, -180)
