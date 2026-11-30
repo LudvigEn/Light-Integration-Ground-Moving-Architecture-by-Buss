@@ -313,7 +313,6 @@ modular architecture.
 - [X] NF5: You should apply a suitable quality assurance strategy (e.g., code review, manual testing,
 and/or automated testing) and document this process in your GitHub repository.
 
-----------------------------------------------------
 
 
 
