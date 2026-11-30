@@ -384,6 +384,8 @@ class Application:
 
         current_tile = self.tileview.get_tile_active()
         previous_tile = self.previous_tile
+        if current_tile == previous_tile:
+            return
         self.previous_tile = current_tile
 
         if self.departure_timer is None:
@@ -392,6 +394,7 @@ class Application:
         # Pause the refresh-timer if we're not on Depature Screen and restart if we swipe to Departure Screen
         if previous_tile == self.dep_scr and current_tile != self.dep_scr:
             self.departure_timer.pause() # Pause the timer
+            log("Departure timer paused")
             self.refresh_started = time.ticks_diff( # And save the current countdown
                 time.ticks_ms(), self.refresh_started
             )
@@ -400,6 +403,7 @@ class Application:
                 time.ticks_ms(), -self.refresh_started
             )
             self.departure_timer.resume()
+            log("Departure timer resumed")
 
     def refresh_journeys(self, journeys):
         """To update Journeys"""
@@ -427,6 +431,7 @@ class Application:
         """To update dep"""
         log("Load Departures")
         self.departure_timer.pause() # Don't count down the timer (solved in on_tile_changed)
+        log("Departure timer paused")
         self.refresh_started = 0 # Reset countdown
         self.q_time = None
         self.destroy_screen(self.dep_scr) # Out with the old and in with the new
@@ -478,6 +483,7 @@ class Application:
         ):
             self.refresh_started = time.ticks_ms()
             self.departure_timer.resume()
+            log("Departure timer resumed")
         log(f"Rendering Departure-screen: {elapsed} ms")
 
     def stop_departure_timer(self):
@@ -773,12 +779,6 @@ class Application:
             lv.EVENT.CLICKED,
             None,
         )
-        self.departure_timer = lv.timer_create(
-            self.update_q_time,
-            1000,
-            None,
-        )
-        self.departure_timer.pause()
 
         # QR CODE
         legal_label = lv.label(self.settings_screen)
@@ -991,6 +991,13 @@ class Application:
             lv.EVENT.VALUE_CHANGED,
             None,
         )
+        self.departure_timer = lv.timer_create( # Create timer for departure-auto-refresh
+            self.update_q_time, # This is what to run on tick
+            1000, # Every 1000 ms
+            None,
+        )
+        self.departure_timer.pause() # And pause that timer
+        log("Departure timer paused")
 
         #### Add for potential Dark/Light mode
         self.backgrounds.append(self.tileview)
