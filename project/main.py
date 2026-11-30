@@ -367,11 +367,22 @@ class Application:
 
         current_tile = self.tileview.get_tile_active()
         previous_tile = self.previous_tile
-
         self.previous_tile = current_tile
 
+        if self.departure_timer is None:
+            return
+
+        # Pause the refresh-timer if we're not on Depature Screen and restart if we swipe to Departure Screen
         if previous_tile == self.dep_scr and current_tile != self.dep_scr:
-            self.stop_departure_timer()
+            self.departure_timer.pause() # Pause the timer
+            self.refresh_started = time.ticks_diff( # And save the current countdown
+                time.ticks_ms(), self.refresh_started
+            )
+        elif current_tile == self.dep_scr:
+            self.refresh_started = time.ticks_add(
+                time.ticks_ms(), -self.refresh_started
+            )
+            self.departure_timer.resume()
 
     def refresh_journeys(self, journeys):
         """To update Journeys"""
@@ -442,6 +453,7 @@ class Application:
             self.labels.append(error_label)
         self.apply_colors(self.dep_scr)
         elapsed = time.ticks_diff(time.ticks_ms(), started) # pylint: disable=no-member
+        self.tileview.set_tile(self.dep_scr, False)
         if (
             self.tileview.get_tile_active() == self.dep_scr
             and self.q_time is not None
@@ -461,11 +473,11 @@ class Application:
                     return
                 self.q_time.set_text(str(remaining_s))
             update_q_time()
-            self.departure_timer = lv.timer_create(
-                update_q_time,
-                1000,
-                None,
-            )
+        self.departure_timer = lv.timer_create(
+            update_q_time,
+            1000,
+            None,
+        )
         log(f"Rendering Departure-screen: {elapsed} ms")
 
     def stop_departure_timer(self):
