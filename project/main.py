@@ -394,7 +394,6 @@ class Application:
 
         y = 40
         for journey in journeys:
-            journey_label = lv.label(self.journey_screen)
             journey_label.set_width(580)
             journey_label.set_style_text_font(self.font_16, 0)
             journey_label.set_text(str(journey).replace("\t", "    "))
