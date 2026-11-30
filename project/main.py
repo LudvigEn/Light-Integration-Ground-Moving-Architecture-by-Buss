@@ -340,11 +340,12 @@ class Application:
         log("title-screen created")
 
     def destroy_screen(self, screen):
-        """Clears existing departure data to be replaced with new data."""
-        # Since we have lists of all elements saved, to be recolored on dark-mode switch.
-        # We also need to remove those elements from those lists.
-        # We therefore need to loop through all elements and remove those from the lists
-        # (or rather re-save those that should still remain)
+        """Clears existing departure data to be replaced with new data.
+        Since we have lists of all elements saved, to be recolored on dark-mode switch.
+        We also need to remove those elements from those lists.
+        We therefore need to loop through all elements and remove those from the lists
+        (or rather re-save those that should still remain)
+        """
         def belongs_to_screen(widget):
             parent = widget.get_parent()
             while parent is not None:
@@ -359,6 +360,22 @@ class Application:
                 if not belongs_to_screen(widget)
             ]
         screen.clean()
+
+    def update_q_time(self, _timer=None):
+        """Update the departure countdown"""
+        if self.q_time is None:
+            return
+
+        elapsed_ms = time.ticks_diff( # pylint: disable=no-member
+            time.ticks_ms(), # pylint: disable=no-member
+            self.refresh_started,
+        )
+        remaining_s = (max(0, 60_000 - elapsed_ms) + 999) // 1000
+        if remaining_s <= 0 and self.tileview.get_tile_active() == self.dep_scr:
+            self.refresh_departures()
+            return
+        self.q_time.set_text(str(remaining_s))
+        # log(str(remaining_s))
 
     def on_tile_changed(self, _event):
         """Runs whenever a tile is changed"""
@@ -409,7 +426,8 @@ class Application:
     def refresh_departures(self):
         """To update dep"""
         log("Load Departures")
-        self.stop_departure_timer()
+        self.departure_timer.pause() # Don't count down the timer (solved in on_tile_changed)
+        self.refresh_started = 0 # Reset countdown
         self.q_time = None
         self.destroy_screen(self.dep_scr) # Out with the old and in with the new
 
@@ -453,31 +471,13 @@ class Application:
             self.labels.append(error_label)
         self.apply_colors(self.dep_scr)
         elapsed = time.ticks_diff(time.ticks_ms(), started) # pylint: disable=no-member
-        self.tileview.set_tile(self.dep_scr, False)
-        if (
-            self.tileview.get_tile_active() == self.dep_scr
-            and self.q_time is not None
-        ):
-            def update_q_time(_timer=None):
-                """Update the departure countdown"""
-                if self.q_time is None:
-                    return
 
-                elapsed_ms = time.ticks_diff( # pylint: disable=no-member
-                    time.ticks_ms(), # pylint: disable=no-member
-                    self.refresh_started,
-                )
-                remaining_s = (max(0, 60_000 - elapsed_ms) + 999) // 1000
-                if remaining_s <= 0 and self.tileview.get_tile_active() == self.dep_scr:
-                    self.refresh_departures()
-                    return
-                self.q_time.set_text(str(remaining_s))
-            update_q_time()
-        self.departure_timer = lv.timer_create(
-            update_q_time,
-            1000,
-            None,
-        )
+        if ( # If we're on departure-screen when refresh happens, restart the timer
+            self.q_time is not None
+            and self.tileview.get_tile_active() == self.dep_scr
+        ):
+            self.refresh_started = time.ticks_ms()
+            self.departure_timer.resume()
         log(f"Rendering Departure-screen: {elapsed} ms")
 
     def stop_departure_timer(self):
@@ -595,7 +595,6 @@ class Application:
 
                 x += width
         log("Departure-screen updated")
-        self.refresh_started = time.ticks_ms()
 
     def create_settings_screen(self):
         """Function: Create a settings screen"""
@@ -609,7 +608,6 @@ class Application:
         wifi_header = lv.label(self.settings_screen)
         wifi_header.set_pos(580 - len(self.wifi_name) * 10, 20)
         wifi_text = lv.SYMBOL.WIFI + self.wifi_name
-        # lv.lv_label_set_text(wifi_header, LV_SYMBOL_WIFI self.wifi.name)
         wifi_header.set_text(wifi_text)
         wifi_header.set_style_text_font(self.font_16, 0)
         self.labels.append(wifi_header)
@@ -775,6 +773,12 @@ class Application:
             lv.EVENT.CLICKED,
             None,
         )
+        self.departure_timer = lv.timer_create(
+            self.update_q_time,
+            1000,
+            None,
+        )
+        self.departure_timer.pause()
 
         # QR CODE
         legal_label = lv.label(self.settings_screen)
