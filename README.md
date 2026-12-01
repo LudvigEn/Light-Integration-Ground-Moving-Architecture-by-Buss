@@ -294,6 +294,12 @@ baud and also stored as `/debug.log` on the device.
 
 Visit LilyGO [link](https://github.com/Xinyuan-LilyGO/LilyGo-AMOLED-Series)
 
+### No data is shown
+
+For data to actually be fetched by the API, you must press the Load-button.
+
+API-data is also reloaded every 60 seconds while on the Departure-screen.
+
 ## Features
 
 ### Start-up
