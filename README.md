@@ -2,7 +2,7 @@
 
 ## Introduction
 
-L.I.G.M.A.B is a public transport application developed for the LilyGo ESP32-T4-S3 using MicroPython, LVGL and PlatformIO. The application helps users find public transport departures and plan journeys by bus, train and ferry in the Karlskrona area. 
+L.I.G.M.A.B is a public transport application developed for the LilyGo ESP32-T4-S3 using MicroPython, LVGL and PlatformIO. The application helps users find public transport departures and plan journeys by bus, train and ferry in the Karlskrona area.
 
 ## Getting started
 
@@ -65,15 +65,19 @@ network or a phone hotspot.
 Add or modify the `project/secrets.py` file, then set the SSID
 (network name) and password.
 
+A WIFI_LIST is also recommended (but not needed) to have backup internet-connectivity sources.
+The application will prefer Wi-fis from the list firsthand.
+
 ```python
 WIFI_SSID      = "SSID"
 WIFI_PASSWORD  = "PWD"
+WIFI_LIST = [("SSID_1", "PDW_1"), ("SSID_2", "PWD_2")]
 ```
 
 Never commit real credentials to GitHub. `project/secrets.py` is excluded by
-the supplied `.gitignore`.
+the supplied `.gitignore`. As such, you will need to have your own.
 
-### API Configuration 
+### API Configuration
 
 To retrieve live public transport information, valid API keys must be added to project/secrets.py:
 
@@ -97,16 +101,20 @@ For installation and usage instructions, see the [desktop simulator setup](t4s3-
     * If the "Do you trust the authors of the files in this folder?" dialog appears, click on "Yes, I trust the authors"
 2. Open up the file `project/main.py`
 3. Connect your ESP32 to your computer via a USB cable.
-4. Open the PlatformIO tab in the left sidebar, expand
+4. Press BOOT+RESET on the ESP32 device to open the device for firmware-update.
+5. Open the PlatformIO tab in the left sidebar, expand
    **Project Tasks > t4s3-micropython > Custom**, and run **Deploy complete
    project**. This flashes the MicroPython firmware and your Python files in
    one step, and is what the Upload button runs too.
+6. Press the RESET-button on the device to trigger a restart.
 
 Once the board has firmware on it, **Flash Python application** is faster for
 everyday work: it writes only your `project/` files and leaves the firmware
 alone.
 
 ![PlatformIO tasks for this project](./assets/screenshot.png)
+
+For how to operate the device, see Screen Descriptions below.
 
 ---
 
@@ -128,17 +136,27 @@ alone.
 
 Displays the application name, group number, group members and application version.
 
+Swipe left to go to the Settings Screen.
+
+Swipe right to go to the Journey Selection Screen
+
 ### 1. Settings screen:
 
-Allows the user to select a transport type and a stop. 
+Allows the user to select a transport type and a stop.
 
-The user can switch between dark and light mode, save their current settings or restore previously saved settings. 
+The user can switch between dark and light mode, save their current settings or restore previously saved settings.
+
+Stops can be selected using dropdown menus or searched for using the on-screen keyboard, which appears when using the button with the keyboard-icon.
 
 Trafiklab's Terms of Service can be accessed by selecting "Trafiklab ToS" and scanning the displayed QR code.
 
+Swipe left to go to the Departures Screen
+
+Swipe right to go to the Title Screen
+
 ### 2. Departure screen:
 
-Displays upcoming departures from the selected stop, including: 
+Displays upcoming departures from the selected stop, including:
 
 - Route number
 - Transport type
@@ -148,11 +166,17 @@ Displays upcoming departures from the selected stop, including:
 
 Departure information is automatically refreshed every 60 seconds while the screen is active.
 
+Swipe right to go to the Settings Screen
+
 ### -1. Journey Selection Screen:
 
 Allows the user to select a departure stop (From) and a destination stop (To).
 
-Stops can be selected using dropdown menus or searched for using the on-screen keyboard.
+Stops can be selected using dropdown menus or searched for using the on-screen keyboard, which appears when using the button with the keyboard-icon.
+
+Swipe left to go to the Top 5 Journeys Screen
+
+Swipe right to go to the Title Screen
 
 ### -2. Top 5 Journeys:
 
@@ -162,11 +186,20 @@ Each journey contains departure and arrival times, total travel duration and ind
 
 Journeys are sorted by earliest arrival time.
 
+Swipe right to go to the Journey Selection Screen
+
+### Trafiklab Terms of Service Screen
+
+By pressing Trafiklab ToS label on Settings Screen, it takes you to a QR code for Terms of Service for Trafiklab (the source of API-data)
+
+Press Back to return to the Settings Screen
+
 ## Navigation
 
 The user navigates between the main screens by swiping horizontally on the touchscreen.
 
 The QR code screen is accessed through the Settings Screen.
+
 
 ## Trafiklab API Integration
 
@@ -185,7 +218,7 @@ Public transport data is provided by [Trafiklab](https://www.trafiklab.se/) thro
 ## Project structure
 
 Device application code and assets belong in the [**/project**](project/main.py)
-folder, which is copied recursively into the device filesystem image.
+folder.
 Desktop application tests belong in the top-level `tests/` folder so they
 are not packaged or deployed. Selected board support files are added from
 `support/` separately.
@@ -213,7 +246,7 @@ The project uses several quality assurance practices:
 
 ### The screen still shows the old interface, and touch does nothing
 
-The board is probably still in upload mode. Tap **RESET/RST once**. 
+The board is probably still in upload mode. Tap **RESET/RST once**.
 A retained image on the AMOLED does not mean the application is running.
 
 ### Upload cannot connect
