@@ -337,9 +337,13 @@ class Application:
         log("title-screen created")
 
     def destroy_screen(self, screen):
-        """Clears existing departure data to be replaced with new data."""
-        def belongs_to_departures(widget):
-
+        """Clears existing departure data to be replaced with new data.
+        Since we have lists of all elements saved, to be recolored on dark-mode switch.
+        We also need to remove those elements from those lists.
+        We therefore need to loop through all elements and remove those from the lists
+        (or rather re-save those that should still remain)
+        """
+        def belongs_to_screen(widget):
             parent = widget.get_parent()
             while parent is not None:
                 if parent == screen:
@@ -354,6 +358,22 @@ class Application:
             ]
         screen.clean()
 
+    def update_q_time(self, _timer=None):
+        """Update the departure countdown"""
+        if self.q_time is None:
+            return
+
+        elapsed_ms = time.ticks_diff( # pylint: disable=no-member
+            time.ticks_ms(), # pylint: disable=no-member
+            self.refresh_started,
+        )
+        remaining_s = (max(0, 60_000 - elapsed_ms) + 999) // 1000
+        if remaining_s <= 0 and self.tileview.get_tile_active() == self.dep_scr:
+            self.refresh_departures()
+            return
+        self.q_time.set_text(str(remaining_s))
+        # log(str(remaining_s))
+
     def on_tile_changed(self, _event):
         """Runs whenever a tile is changed."""
         if _event.get_target_obj() != self.tileview: # Ensures that we only look at changes to tiles
@@ -361,23 +381,26 @@ class Application:
 
         current_tile = self.tileview.get_tile_active()
         previous_tile = self.previous_tile
-
+        if current_tile == previous_tile:
+            return
         self.previous_tile = current_tile
 
-        # Stop automatic departure updates when leaving the departure screen
+        if self.departure_timer is None:
+            return
+
+        # Pause the refresh-timer if we're not on Depature Screen and restart if we swipe to Departure Screen
         if previous_tile == self.dep_scr and current_tile != self.dep_scr:
-            self.stop_departure_timer()
-
-        # Refresh departures when navigating from settings to the departures screen
-        if previous_tile == self.settings_screen and current_tile == self.dep_scr:
-            log("Swap to Departure-screen")
-            self.refresh_departures()
-
-        # Fetch and display journeys when entering the journey screen from journey selection
-        if previous_tile == self.journey_selection_screen and current_tile == self.journey_screen:
-            log("Swap to Journey-screen")
-            self.journeys, _ = find_journey(self.journey_from, self.journey_to) # Fetch data on Journeys between from and to.
-            self.refresh_journeys(self.journeys)
+            self.departure_timer.pause() # Pause the timer
+            log("Departure timer paused")
+            self.refresh_started = time.ticks_diff( # And save the current countdown
+                time.ticks_ms(), self.refresh_started
+            )
+        elif current_tile == self.dep_scr:
+            self.refresh_started = time.ticks_add(
+                time.ticks_ms(), -self.refresh_started
+            )
+            self.departure_timer.resume()
+            log("Departure timer resumed")
 
     def refresh_journeys(self, journeys):
         """Update the journey screen with the available jopurneys."""
@@ -410,8 +433,13 @@ class Application:
         self.apply_colors(self.journey_screen)
 
     def refresh_departures(self):
-        """To update departures."""
-        self.clear_departures()
+        """To update dep"""
+        log("Load Departures")
+        self.departure_timer.pause() # Don't count down the timer (solved in on_tile_changed)
+        log("Departure timer paused")
+        self.refresh_started = 0 # Reset countdown
+        self.q_time = None
+        self.destroy_screen(self.dep_scr) # Out with the old and in with the new
 
         transport_types = sorted(self.STOPS)
         transport_type = transport_types[
@@ -453,32 +481,14 @@ class Application:
             self.labels.append(error_label)
         self.apply_colors(self.dep_scr)
         elapsed = time.ticks_diff(time.ticks_ms(), started) # pylint: disable=no-member
-        if (
-            self.tileview.get_tile_active() == self.dep_scr
-            and self.q_time is not None
-        ):
-            def update_q_time(_timer=None):
-                """Update the departure countdown."""
-                if self.q_time is None:
-                    return
 
-                elapsed_ms = time.ticks_diff( # pylint: disable=no-member
-                    time.ticks_ms(), # pylint: disable=no-member
-                    self.refresh_started,
-                )
-                # Calculate the remaining seconds until the next automatic refresh
-                remaining_s = (max(0, 60_000 - elapsed_ms) + 999) // 1000
-                if remaining_s <= 0 and self.tileview.get_tile_active() == self.dep_scr:
-                    self.refresh_departures()
-                    return
-                self.q_time.set_text(str(remaining_s))
-            update_q_time()
-            # Update the countdown every second
-            self.departure_timer = lv.timer_create(
-                update_q_time,
-                1000,
-                None,
-            )
+        if ( # If we're on departure-screen when refresh happens, restart the timer
+            self.q_time is not None
+            and self.tileview.get_tile_active() == self.dep_scr
+        ):
+            self.refresh_started = time.ticks_ms()
+            self.departure_timer.resume()
+            log("Departure timer resumed")
         log(f"Rendering Departure-screen: {elapsed} ms")
 
     def stop_departure_timer(self):
@@ -595,11 +605,9 @@ class Application:
 
                 x += width
         log("Departure-screen updated")
-        self.refresh_started = time.ticks_ms()
 
     def create_settings_screen(self):
-        """Function: Create a settings screen."""
-        self.settings_screen = self.tileview.add_tile(3, 0, lv.DIR.LEFT | lv.DIR.RIGHT) # Create a screen on our tileview
+        """Function: Create a settings screen"""
 
         # SETTINGS HEADER
         settings_header = lv.label(self.settings_screen)
@@ -610,7 +618,6 @@ class Application:
         wifi_header = lv.label(self.settings_screen)
         wifi_header.set_pos(580 - len(self.wifi_name) * 10, 20)
         wifi_text = lv.SYMBOL.WIFI + self.wifi_name
-        # lv.lv_label_set_text(wifi_header, LV_SYMBOL_WIFI self.wifi.name)
         wifi_header.set_text(wifi_text)
         wifi_header.set_style_text_font(self.font_16, 0)
         self.labels.append(wifi_header)
@@ -756,6 +763,25 @@ class Application:
 
         reset_settings_button.add_event_cb(
             lambda _event: self.reset_settings(),
+            lv.EVENT.CLICKED,
+            None,
+        )
+
+        # LOAD BUTTON
+        load_settings_button = lv.button(self.settings_screen)
+        load_settings_button.set_pos(217, 329)
+        load_settings_button.set_size(200, 50)
+        load_settings_button.set_style_border_width(2, 0)
+        self.controls.append(load_settings_button)
+
+        load_settings_label = lv.label(load_settings_button)
+        load_settings_label.set_text("LOAD")
+        load_settings_label.center()
+        self.labels.append(load_settings_label)
+
+        load_settings_button.add_event_cb(
+            # lambda _event: log("Button pressed"),
+            lambda _event: self.refresh_departures(),
             lv.EVENT.CLICKED,
             None,
         )
@@ -913,6 +939,28 @@ class Application:
             lv.EVENT.CLICKED,
             None
         )
+
+        # LOAD BUTTON
+
+        load_journeys_button = lv.button(self.journey_selection_screen)
+        load_journeys_button.set_pos(330, 321)
+        load_journeys_button.set_size(200, 50)
+        load_journeys_button.set_style_border_width(2, 0)
+        self.controls.append(load_journeys_button)
+
+        load_journeys_label = lv.label(load_journeys_button)
+        load_journeys_label.set_text("LOAD")
+        load_journeys_label.center()
+        self.labels.append(load_journeys_label)
+
+        load_journeys_button.add_event_cb(
+            lambda _event: load_journeys(),
+            lv.EVENT.CLICKED, None
+        )
+        def load_journeys():
+            self.journeys, _ = find_journey(self.journey_from, self.journey_to)
+            self.refresh_journeys(self.journeys)
+
         #### Add for potential Dark/Light mode
         self.backgrounds.append(self.journey_selection_screen)
         log("journey-screen created")
@@ -952,6 +1000,13 @@ class Application:
             lv.EVENT.VALUE_CHANGED,
             None,
         )
+        self.departure_timer = lv.timer_create( # Create timer for departure-auto-refresh
+            self.update_q_time, # This is what to run on tick
+            1000, # Every 1000 ms
+            None,
+        )
+        self.departure_timer.pause() # And pause that timer
+        log("Departure timer paused")
 
         #### Add for potential Dark/Light mode
         self.backgrounds.append(self.tileview)
